@@ -6,61 +6,37 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Ensure CPU-only mode for TFLite
-import os
 os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 
-# Model paths - using TFLite format
+# Model path - VGG16 only
 MODEL_DIR = Path(__file__).parent / "models"
+VGG16_MODEL_PATH = MODEL_DIR / "vgg16_model.tflite"
 
-MODELS = {
-    "vgg16": MODEL_DIR / "vgg16_model.tflite",
-    "resnet50": MODEL_DIR / "resnet50_model.tflite",
-    "custom_cnn": MODEL_DIR / "cnnmodel.tflite",
-}
+# Global TFLite interpreter - load once
+_interpreter = None
 
-# Global TFLite interpreter cache
-_loaded_interpreters = {}
-
-def load_single_model(model_name: str):
-    """Load a single TFLite model and create an interpreter."""
-    if model_name not in MODELS:
-        raise ValueError(f"Model '{model_name}' not found. Available: {list(MODELS.keys())}")
+def load_model():
+    """Load the VGG16 TFLite model and create an interpreter."""
+    global _interpreter
     
-    model_path = MODELS[model_name]
-    
-    if not model_path.exists():
-        raise FileNotFoundError(f"Model file not found: {model_path}")
+    if not VGG16_MODEL_PATH.exists():
+        raise FileNotFoundError(f"Model file not found: {VGG16_MODEL_PATH}")
     
     try:
-        logger.info(f"Loading TFLite model: {model_name} from {model_path}")
+        logger.info(f"Loading VGG16 TFLite model from {VGG16_MODEL_PATH}")
         
         # Create TFLite interpreter
-        interpreter = tf.lite.Interpreter(model_path=str(model_path))
-        interpreter.allocate_tensors()
+        _interpreter = tf.lite.Interpreter(model_path=str(VGG16_MODEL_PATH))
+        _interpreter.allocate_tensors()
         
-        logger.info(f"Successfully loaded and initialized {model_name}")
-        return interpreter
+        logger.info("✅ VGG16 model successfully loaded and initialized")
+        return _interpreter
     except Exception as e:
-        logger.error(f"Failed to load model {model_name}: {str(e)}")
+        logger.error(f"❌ Failed to load VGG16 model: {str(e)}")
         raise
 
-def get_all_models():
-    """Load all models on startup using FastAPI's lifespan event."""
-    global _loaded_interpreters
-    
-    if not _loaded_interpreters:
-        for model_name in MODELS.keys():
-            try:
-                _loaded_interpreters[model_name] = load_single_model(model_name)
-            except Exception as e:
-                logger.error(f"Failed to load {model_name}: {e}")
-                # Continue loading other models
-    
-    return _loaded_interpreters
-
-def get_model(model_name: str):
-    """Get a TFLite interpreter for a specific model."""
-    all_interpreters = get_all_models()
-    if model_name not in all_interpreters:
-        raise ValueError(f"Model '{model_name}' not available")
-    return all_interpreters[model_name]
+def get_interpreter():
+    """Get the global VGG16 interpreter."""
+    if _interpreter is None:
+        raise RuntimeError("Model not loaded. Call load_model() during startup.")
+    return _interpreter
