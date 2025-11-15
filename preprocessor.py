@@ -13,7 +13,7 @@ class ImagePreprocessor:
     def preprocess(image_data: bytes, model_name: str) -> np.ndarray:
         """
         Preprocess image for specific model using the EXACT same preprocessing
-        as the model training code.
+        as the model training code. Returns float32 array required for TFLite.
         """
         try:
             # Load image from bytes
@@ -26,7 +26,7 @@ class ImagePreprocessor:
             target_size = (256, 256)
             image = image.resize(target_size, Image.Resampling.LANCZOS)
             
-            # Convert to numpy array (shape: 256, 256, 3)
+            # Convert to numpy array as float32 (required for TFLite)
             img_array = np.array(image, dtype=np.float32)
             
             # Add batch dimension (shape becomes: 1, 256, 256, 3)
@@ -43,7 +43,10 @@ class ImagePreprocessor:
             else:
                 raise ValueError(f"Unknown model: {model_name}")
             
-            logger.info(f"Successfully preprocessed image for {model_name}")
+            # Ensure output is float32 (critical for TFLite)
+            img_array = img_array.astype(np.float32)
+            
+            logger.info(f"Successfully preprocessed image for {model_name}. Shape: {img_array.shape}, dtype: {img_array.dtype}")
             return img_array
         
         except Exception as e:
